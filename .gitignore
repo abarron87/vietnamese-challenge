@@ -1,0 +1,10 @@
+# Secrets and local settings: never commit
+.env
+.env.local
+.env.*.local
+
+# Generated from .env.local (locally) or repo variables (on deploy)
+js/config.js
+
+.DS_Store
+node_modules/
