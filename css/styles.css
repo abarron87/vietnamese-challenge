@@ -166,4 +166,4 @@ textarea:focus, input:focus { outline: 2px solid var(--c-accent); outline-offset
 .signin__error { color: var(--c-accent); }
 .signin__error:empty { display: none; }
 .btn--link { border: 0; background: none; color: var(--c-muted); justify-content: center; text-decoration: underline; }
-#signin-code { font-size: 16px; }
+#signin-code { font-size: 26px; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }

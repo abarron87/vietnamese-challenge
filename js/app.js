@@ -291,7 +291,7 @@
       const email = $('signin-email').value.trim();
       await Sync.sendCode(email);
       localStorage.setItem(EMAIL_KEY, email);
-      $('code-sent').textContent = `Check ${email}. Tap the link in the email. In the home-screen app on iPhone, long-press the link, copy it and paste it below.`;
+      $('code-sent').textContent = `We emailed a code to ${email}. It can take a minute, and check spam the first time.`;
       $('signin-form').hidden = true;
       $('code-form').hidden = false;
       $('signin-code').value = '';

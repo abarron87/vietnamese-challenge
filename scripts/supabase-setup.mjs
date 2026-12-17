@@ -61,21 +61,35 @@ const authBase = {
   external_email_enabled: true,
   mailer_otp_exp: 3600,
 };
+// Email: with RESEND_API_KEY, send through Resend (custom SMTP), which also unlocks a
+// custom template showing a 6-digit code. Codes survive iPhone link previews; links don't.
+const smtp = env.RESEND_API_KEY ? {
+  smtp_host: 'smtp.resend.com',
+  smtp_port: '465',
+  smtp_user: 'resend',
+  smtp_pass: env.RESEND_API_KEY,
+  smtp_admin_email: env.EMAIL_FROM || 'onboarding@resend.dev',
+  smtp_sender_name: 'Vietnamese Challenge',
+  smtp_max_frequency: 30,
+  rate_limit_email_sent: 30,
+} : {};
 const codeTemplate = {
+  mailer_otp_length: 6,
   mailer_subjects_magic_link: 'Your Vietnamese Challenge code: {{ .Token }}',
-  mailer_templates_magic_link_content: `<h2>Mã của bạn / Your code</h2>
-<p style="font-size:32px;font-weight:700;letter-spacing:6px">{{ .Token }}</p>
-<p>Type this code in the app. It works for one hour.</p>
-<p>On a computer you can also <a href="{{ .ConfirmationURL }}">sign in with this link</a>.</p>`,
+  mailer_templates_magic_link_content: `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:420px">
+<h2 style="margin:0 0 8px">Mã của bạn · Your code</h2>
+<p style="font-size:36px;font-weight:700;letter-spacing:8px;margin:12px 0;color:#c8102e">{{ .Token }}</p>
+<p style="color:#555">Type this code in the Vietnamese Challenge app. It works for one hour.</p>
+</div>`,
 };
 try {
-  await call('PATCH', '/config/auth', { ...authBase, ...codeTemplate });
-  console.log('  ✓ sign-in email shows a 6-digit code');
+  await call('PATCH', '/config/auth', { ...authBase, ...smtp, ...codeTemplate });
+  console.log(`  ✓ sign-in email shows a 6-digit code${env.RESEND_API_KEY ? ' (sent via Resend)' : ''}`);
 } catch (e) {
   if (!/entitlement_required|custom SMTP/i.test(e.message)) throw e;
   await call('PATCH', '/config/auth', authBase);
   console.log('  ! free plan with Supabase email: the email contains a sign-in link only (no code).');
-  console.log('    The app accepts the pasted link. Set up custom SMTP to get codes, then re-run this script.');
+  console.log('    Add RESEND_API_KEY to .env.local and re-run this script to get codes.');
 }
 console.log('  ✓ auth settings updated');
 

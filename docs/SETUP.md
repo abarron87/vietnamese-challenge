@@ -10,15 +10,14 @@ Done on 17 Dec 2026: tables with per-user security, public sign-ups off, your ac
 
 ### Signing in
 
-The free plan's built-in email can't be customised, so the sign-in email has a **link**, not a code.
-- Computer, or Safari on the phone: tap the link, and you're signed in.
-- iPhone home-screen app: tapping the link opens Safari instead, so long-press the link, **Copy Link**, and paste it in the app's box.
+Enter your email, get a **6-digit code** by email, type it in. Once per device; you stay signed in.
 
-You stay signed in on each device, so this is a once-per-device thing.
+Emails go through **Resend** (free, 100/day), connected as Supabase's custom SMTP using `RESEND_API_KEY` in `.env.local`. It uses Resend's test sender (`onboarding@resend.dev`), which can only send to the Resend account's own email, which is the app email. The first one may land in spam.
 
-Optional upgrade to get a 6-digit code instead: connect a free email sender (e.g. Resend) as custom SMTP in Supabase, then re-run `node scripts/supabase-setup.mjs`.
+Codes, not links: on iPhone, long-pressing a link loads a preview, which uses up a one-time link.
+
+**Teacher access:** she signs in with *your* email while you're on a call, and you read her the code. She then shares your account (and can fill in the corrections box).
 
 ### Notes
-- Supabase's built-in sender allows only a few emails per hour. Plenty for this.
 - Free projects sleep after 7 days with no use. Daily practice keeps it awake; if it sleeps, click **Restore** in the dashboard. Data is kept.
-- The access token in `.env.local` is scoped to this project. Revoke it at supabase.com/dashboard/account/tokens when the challenge is over.
+- The access token in `.env.local` is scoped to this project. Revoke it at supabase.com/dashboard/account/tokens when the challenge is over, and the Resend key in Resend.
