@@ -233,15 +233,60 @@
 
   // Back to the app after a while (phone unlocked, tab switched): roll over midnight and pull fresh data.
   let lastToday = todayKey();
+  function rollOver() {
+    if (todayKey() === lastToday) return false;
+    if (selected === lastToday) selected = todayKey();
+    lastToday = todayKey();
+    return true;
+  }
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
-    if (todayKey() !== lastToday) {
-      if (selected === lastToday) selected = todayKey();
-      lastToday = todayKey();
-    }
+    rollOver();
+    checkForUpdate();
     if (Sync.enabled && await Sync.isSignedIn() && !Recorder.recording) { await refreshFromServer(); loadRecordings(); }
     render();
   });
+  // Left open on screen past midnight: move to the new day anyway.
+  setInterval(() => { if (document.visibilityState === 'visible' && rollOver() && appShown) render(); }, 60 * 1000);
+
+  // ---------- app updates ----------
+  // Home-screen apps have no reload button. Each deploy stamps a version (see
+  // .github/workflows/pages.yml); if version.json differs from the running one,
+  // offer a one-tap update. Locally APP_VERSION is unset, so this does nothing.
+  let lastUpdateCheck = 0;
+  async function checkForUpdate() {
+    if (!window.APP_VERSION || Date.now() - lastUpdateCheck < 60 * 1000) return;
+    lastUpdateCheck = Date.now();
+    try {
+      const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      const { version } = await res.json();
+      if (version && version !== window.APP_VERSION) showUpdateBanner(version);
+    } catch { /* offline: try next time */ }
+  }
+
+  function showUpdateBanner(version) {
+    if ($('update-banner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'update-banner';
+    bar.className = 'update-banner';
+    bar.setAttribute('role', 'status');
+    // Inline fallback styles; the designer can restyle .update-banner in css/styles.css.
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:50;' +
+      'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;' +
+      'max-width:456px;margin:0 auto;border-radius:999px;background:var(--c-text);color:var(--c-bg);' +
+      'box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:15px;';
+    bar.innerHTML = '<span>New version available</span>' +
+      '<button id="update-btn" class="update-banner__btn" style="min-height:40px;padding:0 18px;border:0;border-radius:999px;' +
+      'background:var(--c-accent);color:var(--c-accent-ink);font-weight:700;cursor:pointer">Update</button>';
+    document.body.appendChild(bar);
+    $('update-btn').addEventListener('click', () => {
+      if (Recorder.recording && !confirm('A recording is in progress and will be lost. Update anyway?')) return;
+      // A new URL skips any cached copy of the page.
+      location.replace(location.pathname + '?v=' + encodeURIComponent(version));
+    });
+  }
+  setTimeout(checkForUpdate, 3000);
+  setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, 30 * 60 * 1000);
 
   // ---------- recordings ----------
   const Recorder = window.Recorder;

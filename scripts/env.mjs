@@ -1,4 +1,4 @@
-// Minimal .env reader/writer (no dependencies). process.env wins over the file,
+// Minimal .env reader/writer (no dependencies). process.env wins over the file (even when empty),
 // so the same scripts work on GitHub Actions with repo variables.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,8 @@ function parse(text) {
 export function loadEnv() {
   const file = existsSync(ENV_FILE) ? parse(readFileSync(ENV_FILE, 'utf8')) : {};
   const env = { ...file };
-  for (const k of Object.keys(process.env)) if (process.env[k]) env[k] = process.env[k];
+  // Set-but-empty also overrides, so `SUPABASE_URL= node scripts/config.mjs` forces local-only mode.
+  for (const k of Object.keys(process.env)) if (process.env[k] !== undefined) env[k] = process.env[k];
   return env;
 }
 
