@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed source for the PNG app icons: iOS and Android round the corners themselves. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d0122f"/>
+      <stop offset="1" stop-color="#a50d26"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <polygon fill="#f2b705" points="256,96 293.6,211.6 415.2,211.6 316.8,283 354.4,398.6 256,327.2 157.6,398.6 195.2,283 96.8,211.6 218.4,211.6"/>
+</svg>

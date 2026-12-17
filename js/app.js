@@ -270,14 +270,7 @@
     bar.id = 'update-banner';
     bar.className = 'update-banner';
     bar.setAttribute('role', 'status');
-    // Inline fallback styles; the designer can restyle .update-banner in css/styles.css.
-    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:50;' +
-      'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;' +
-      'max-width:456px;margin:0 auto;border-radius:999px;background:var(--c-text);color:var(--c-bg);' +
-      'box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:15px;';
-    bar.innerHTML = '<span>New version available</span>' +
-      '<button id="update-btn" class="update-banner__btn" style="min-height:40px;padding:0 18px;border:0;border-radius:999px;' +
-      'background:var(--c-accent);color:var(--c-accent-ink);font-weight:700;cursor:pointer">Update</button>';
+    bar.innerHTML = '<span>New version available</span><button id="update-btn" class="update-banner__btn">Update</button>';
     document.body.appendChild(bar);
     $('update-btn').addEventListener('click', () => {
       if (Recorder.recording && !confirm('A recording is in progress and will be lost. Update anyway?')) return;

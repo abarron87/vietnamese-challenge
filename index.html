@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Vietnamese Challenge</title>
-  <meta name="theme-color" content="#c8102e">
+  <meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15120f" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tiếng Việt">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -95,7 +96,7 @@
 
       <label class="toggle card">
         <input type="checkbox" id="lesson-toggle">
-        <span>Lesson with my teacher today</span>
+        <span>Lesson with my teacher</span>
       </label>
 
       <div class="field" id="corrections-field" hidden>
@@ -115,12 +116,12 @@
       <h2 id="journey-title">The journey</h2>
       <div class="cal-head" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
       <div class="cal" id="calendar"></div>
+      <p class="legend"><span class="dot spoke"></span>spoke <span class="dot lesson"></span>lesson <span class="dot goal"></span>family</p>
       <div class="compare card" id="compare" hidden>
         <h3 class="compare__title">Then and now</h3>
         <div class="compare__item"><span class="compare__label" id="compare-first-label">Day 1</span><audio controls preload="none" id="compare-first"></audio></div>
         <div class="compare__item"><span class="compare__label" id="compare-last-label">Latest</span><audio controls preload="none" id="compare-last"></audio></div>
       </div>
-      <p class="legend"><span class="dot spoke"></span>spoke <span class="dot lesson"></span>lesson <span class="dot goal"></span>family</p>
     </section>
 
     <!-- Backup & settings -->
