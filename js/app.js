@@ -155,7 +155,7 @@
     }
   }
 
-  function render() { renderHero(); renderDay(); renderCalendar(); }
+  function render() { renderHero(); renderDay(); renderCalendar(); renderRecordings(); }
 
   let savedTimer;
   function flashSaved(text = 'Saved') {
@@ -239,8 +239,155 @@
       if (selected === lastToday) selected = todayKey();
       lastToday = todayKey();
     }
-    if (Sync.enabled && await Sync.isSignedIn()) await refreshFromServer();
+    if (Sync.enabled && await Sync.isSignedIn() && !Recorder.recording) { await refreshFromServer(); loadRecordings(); }
     render();
+  });
+
+  // ---------- recordings ----------
+  const Recorder = window.Recorder;
+  const MAX_MS = 10 * 60 * 1000; // stop automatically after 10 minutes
+  let recordings = [];           // [{ id, date, path, duration_ms, mime, created_at }], oldest first
+  let pending = null;            // a recording that failed to upload: { date, result }
+  let timer = null;
+  let listKey = '';              // avoids rebuilding players (and stopping playback) when nothing changed
+  const urlCache = {};           // path -> { url, until }
+
+  const recEnabled = () => Sync.enabled && Recorder.supported && appShown;
+  const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+  const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+  async function urlsFor(paths) {
+    const now = Date.now();
+    const missing = paths.filter((p) => !(urlCache[p] && urlCache[p].until > now));
+    if (missing.length) {
+      const fresh = await Sync.playUrls(missing);
+      for (const [p, url] of Object.entries(fresh)) urlCache[p] = { url, until: now + 50 * 60 * 1000 };
+    }
+    return Object.fromEntries(paths.filter((p) => urlCache[p]).map((p) => [p, urlCache[p].url]));
+  }
+
+  async function loadRecordings() {
+    if (!recEnabled()) return;
+    try { recordings = await Sync.listRecordings(); listKey = ''; }
+    catch (err) { $('rec-status').textContent = `Couldn't load recordings (${err.message}).`; }
+    renderRecordings();
+  }
+
+  function setRecStatus(text) { $('rec-status').textContent = text; }
+
+  function renderRecordings() {
+    $('rec-card').hidden = !recEnabled();
+    if (!recEnabled()) { $('compare').hidden = true; return; }
+
+    const isToday = selected === todayKey();
+    $('rec-controls').hidden = !isToday && !Recorder.recording && !pending;
+    const btn = $('rec-btn');
+    btn.setAttribute('aria-pressed', String(Recorder.recording));
+    $('rec-label').textContent = Recorder.recording ? 'Stop' : pending ? 'Retry upload' : 'Record';
+
+    const list = recordings.filter((r) => r.date === selected);
+    const key = selected + '|' + list.map((r) => r.id).join(',');
+    if (key !== listKey) {
+      listKey = key;
+      const ul = $('rec-list');
+      ul.innerHTML = '';
+      for (const r of list) {
+        const li = document.createElement('li');
+        li.className = 'rec__item';
+        li.innerHTML = `<span class="rec__meta">${clock(r.created_at)} · ${mmss(r.duration_ms)}</span>
+          <button class="rec__del" data-id="${r.id}">Delete</button>
+          <audio controls preload="metadata" data-path="${r.path}"></audio>`;
+        ul.appendChild(li);
+      }
+      if (list.length) {
+        urlsFor(list.map((r) => r.path)).then((urls) => {
+          ul.querySelectorAll('audio').forEach((a) => { if (urls[a.dataset.path]) a.src = urls[a.dataset.path]; });
+        }).catch((err) => setRecStatus(`Couldn't load the audio (${err.message}).`));
+      }
+    }
+    renderCompare();
+  }
+
+  let compareKey = '';
+  function renderCompare() {
+    const show = recordings.length >= 2;
+    $('compare').hidden = !show;
+    if (!show) return;
+    const first = recordings[0], last = recordings[recordings.length - 1];
+    const key = first.id + '|' + last.id;
+    if (key === compareKey) return;
+    compareKey = key;
+    $('compare-first-label').textContent = `First · ${fmt(first.date, { day: 'numeric', month: 'short' })} · ${mmss(first.duration_ms)}`;
+    $('compare-last-label').textContent = `Latest · ${fmt(last.date, { day: 'numeric', month: 'short' })} · ${mmss(last.duration_ms)}`;
+    urlsFor([first.path, last.path]).then((urls) => {
+      $('compare-first').src = urls[first.path] || '';
+      $('compare-last').src = urls[last.path] || '';
+    }).catch(() => {});
+  }
+
+  async function upload(date, result) {
+    setRecStatus('Saving…');
+    try {
+      const saved = await Sync.uploadRecording(date, result);
+      pending = null;
+      recordings.push(saved);
+      if (!(state.days[date] && state.days[date].done)) {
+        const day = Object.assign({}, getDay(date), { done: true });
+        setDay(date, day);
+      }
+      setRecStatus('Saved.');
+      setTimeout(() => { if ($('rec-status').textContent === 'Saved.') setRecStatus(''); }, 2000);
+    } catch (err) {
+      pending = { date, result };
+      setRecStatus(`Couldn't upload (${err.message}). Your recording is kept until you retry; don't close the app.`);
+    }
+    render();
+  }
+
+  async function stopRecording() {
+    clearInterval(timer);
+    const result = await Recorder.stop();
+    $('rec-time').textContent = mmss(result.durationMs);
+    if (result.durationMs < 1000 || !result.blob.size) { setRecStatus('That was too short to keep.'); render(); return; }
+    await upload(todayKey(), result);
+  }
+
+  $('rec-btn').addEventListener('click', async () => {
+    const btn = $('rec-btn');
+    btn.disabled = true;
+    try {
+      if (pending) { await upload(pending.date, pending.result); return; }
+      if (Recorder.recording) { await stopRecording(); return; }
+      setRecStatus('');
+      await Recorder.start();
+      $('rec-time').textContent = '0:00';
+      timer = setInterval(() => {
+        $('rec-time').textContent = mmss(Recorder.elapsed());
+        if (Recorder.elapsed() >= MAX_MS) stopRecording();
+      }, 250);
+      if (navigator.vibrate) navigator.vibrate(15);
+      render();
+    } catch (err) {
+      Recorder.cancel();
+      setRecStatus(err && err.name === 'NotAllowedError'
+        ? 'Microphone access is blocked. Allow it for this site (or app) in your settings, then try again.'
+        : `Couldn't start recording (${err.message}).`);
+      render();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('rec-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('.rec__del');
+    if (!b) return;
+    const r = recordings.find((x) => x.id === b.dataset.id);
+    if (!r || !confirm('Delete this recording? This can’t be undone.')) return;
+    try {
+      await Sync.deleteRecording(r);
+      recordings = recordings.filter((x) => x.id !== r.id);
+      render();
+    } catch (err) { setRecStatus(`Couldn't delete (${err.message}).`); }
   });
 
   // ---------- sign-in & start ----------
@@ -265,6 +412,7 @@
     if (!Sync.enabled) $('sync-status').textContent = 'Data is stored on this device only.';
     $('target-date').value = state.settings.targetDate;
     render();
+    loadRecordings();
   }
 
   const EMAIL_KEY = 'vn-challenge-email';
@@ -323,6 +471,9 @@
     localStorage.removeItem(STORAGE_KEY);
     state = freshState();
     appShown = false;
+    if (Recorder.recording) Recorder.cancel();
+    recordings = []; pending = null; listKey = ''; compareKey = '';
+    $('rec-list').innerHTML = '';
     $('app').hidden = true;
     $('signin').hidden = false;
     $('code-form').hidden = true;

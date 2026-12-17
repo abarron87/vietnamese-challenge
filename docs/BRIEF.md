@@ -23,7 +23,8 @@ The daily task is the same every day: **speak my script**. As it gets comfortabl
 ## What the app does
 
 - Shows the countdown to 1 February and my current streak.
-- One box to tick: "I spoke my script" today.
+- One box to tick: "I spoke my script" today. Recording yourself ticks it too.
+- Record yourself speaking the script; play back any day, and compare your first recording with your latest.
 - A "What I did" note for the day.
 - Shows the note I left myself last time ("today's focus") at the top, with any teacher corrections.
 - A separate note for tomorrow.

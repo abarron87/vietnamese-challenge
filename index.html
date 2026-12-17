@@ -75,6 +75,19 @@
         <span class="done__en">I spoke my script</span>
       </button>
 
+      <!-- Recordings for the selected day -->
+      <div class="rec card" id="rec-card" hidden>
+        <div class="rec__row" id="rec-controls">
+          <button class="rec__btn" id="rec-btn" aria-pressed="false">
+            <span class="rec__icon" aria-hidden="true"></span>
+            <span id="rec-label">Record</span>
+          </button>
+          <span class="rec__time" id="rec-time" aria-live="off">0:00</span>
+        </div>
+        <p class="rec__status" id="rec-status" role="status"></p>
+        <ul class="rec__list" id="rec-list"></ul>
+      </div>
+
       <div class="field">
         <label for="did">What I did</label>
         <textarea id="did" rows="2" placeholder="How long, what went well, what felt hard…"></textarea>
@@ -102,6 +115,11 @@
       <h2 id="journey-title">The journey</h2>
       <div class="cal-head" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
       <div class="cal" id="calendar"></div>
+      <div class="compare card" id="compare" hidden>
+        <h3 class="compare__title">Then and now</h3>
+        <div class="compare__item"><span class="compare__label" id="compare-first-label">Day 1</span><audio controls preload="none" id="compare-first"></audio></div>
+        <div class="compare__item"><span class="compare__label" id="compare-last-label">Latest</span><audio controls preload="none" id="compare-last"></audio></div>
+      </div>
       <p class="legend"><span class="dot spoke"></span>spoke <span class="dot lesson"></span>lesson <span class="dot goal"></span>family</p>
     </section>
 
@@ -124,6 +142,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/recorder.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

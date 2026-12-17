@@ -117,6 +117,42 @@ window.Sync = (function () {
       return out;
     },
 
+    // ---------- recordings (online only) ----------
+    async listRecordings() {
+      const { data, error } = await client.from('recordings').select('id,date,path,duration_ms,mime,created_at').order('created_at');
+      if (error) throw error;
+      return data;
+    },
+
+    async uploadRecording(date, { blob, mime, durationMs }) {
+      const uid = await userId();
+      if (!uid) throw new Error('Not signed in');
+      const ext = mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : 'm4a';
+      const path = `${uid}/${date}/${Date.now()}.${ext}`;
+      const up = await client.storage.from('recordings').upload(path, blob, { contentType: mime, upsert: false });
+      if (up.error) throw up.error;
+      const { data, error } = await client.from('recordings')
+        .insert({ date, path, duration_ms: Math.round(durationMs), mime })
+        .select('id,date,path,duration_ms,mime,created_at').single();
+      if (error) { await client.storage.from('recordings').remove([path]); throw error; }
+      return data;
+    },
+
+    async deleteRecording(rec) {
+      const st = await client.storage.from('recordings').remove([rec.path]);
+      if (st.error) throw st.error;
+      const { error } = await client.from('recordings').delete().eq('id', rec.id);
+      if (error) throw error;
+    },
+
+    // Private files need short-lived signed links to play. Returns { path: url }.
+    async playUrls(paths) {
+      if (!paths.length) return {};
+      const { data, error } = await client.storage.from('recordings').createSignedUrls(paths, 3600);
+      if (error) throw error;
+      return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    },
+
     // Upload everything (used after importing a backup).
     async pushAll(state) {
       const uid = await userId();
