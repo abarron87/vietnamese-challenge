@@ -37,11 +37,13 @@
     </form>
     <!-- Choose a password (opened from the link made by scripts/teacher.mjs) -->
     <form class="card signin__form" id="setpw-form" hidden>
+      <h2 class="signin__step">Chào cô!</h2>
       <p class="hint" id="setpw-intro">Choose a password for this app.</p>
       <input type="email" id="setpw-email" autocomplete="username" readonly hidden>
       <div class="field">
         <label for="setpw-password">New password</label>
-        <input type="password" id="setpw-password" autocomplete="new-password" minlength="8" required>
+        <input type="password" id="setpw-password" autocomplete="new-password" minlength="8" required aria-describedby="setpw-rule">
+        <p class="field__hint" id="setpw-rule">At least 8 characters.</p>
       </div>
       <button class="btn btn--primary" type="submit" id="setpw-btn">Save password</button>
       <p class="hint signin__error" id="setpw-error" role="alert"></p>
@@ -61,6 +63,13 @@
 
   <main class="app" id="app" hidden>
 
+    <!-- Tabs: Today (daily tracker) and Script (the text + comments). js/script.js -->
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button class="tabs__tab" role="tab" id="tab-today" data-view="today" aria-controls="view-today" aria-selected="true">Today</button>
+      <button class="tabs__tab" role="tab" id="tab-script" data-view="script" aria-controls="view-script" aria-selected="false">Script <span class="tabs__badge" id="tab-script-badge" hidden></span></button>
+    </nav>
+
+    <div class="view" id="view-today" role="tabpanel" aria-labelledby="tab-today">
     <!-- Countdown + streak -->
     <header class="hero">
       <div class="hero__countdown">
@@ -76,7 +85,7 @@
 
     <!-- The selected day (today by default) -->
     <section class="day" aria-labelledby="day-title">
-      <p class="hint viewer-note" id="viewer-note" hidden>Your student's practice. You can write in the corrections box.</p>
+      <p class="viewer-note" id="viewer-note" hidden><strong>Chào cô!</strong> This is Alex's practice. The corrections box is yours to write in.</p>
       <div class="day__nav">
         <button class="icon-btn" id="prev-day" aria-label="Previous day">‹</button>
         <h1 class="day__title" id="day-title">Today</h1>
@@ -118,7 +127,7 @@
 
       <div class="field" id="corrections-field" hidden>
         <label for="corrections">Teacher's corrections</label>
-        <textarea id="corrections" rows="3" placeholder="What did she correct? Words, tones, phrases…"></textarea>
+        <textarea id="corrections" rows="3" placeholder="Words, tones, phrases to fix…"></textarea>
       </div>
 
       <div class="field">
@@ -155,12 +164,64 @@
         <button class="btn" id="signout-btn" hidden>Sign out</button>
       </div>
     </details>
+    </div><!-- /view-today -->
+
+    <!-- Script: the latest text, with comments on highlighted parts -->
+    <section class="view script" id="view-script" role="tabpanel" aria-labelledby="tab-script" hidden>
+      <div class="script__bar">
+        <h1 class="script__title" id="script-title">My script</h1>
+        <button class="btn script__edit" type="button" id="script-edit-btn">Edit</button>
+        <button class="btn comments-toggle" type="button" id="comments-toggle" aria-expanded="false" aria-controls="comments-panel">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <span class="comments-toggle__label">Comments</span>
+          <span class="comments-toggle__count" id="comments-count">0</span>
+        </button>
+      </div>
+      <p class="hint script__meta" id="script-meta"></p>
+      <div class="script__layout" id="script-layout">
+        <div class="script__main">
+          <div class="card script__text" id="script-text" lang="vi"></div>
+          <p class="hint" id="script-empty" hidden>No script yet.</p>
+          <form class="script__editor" id="script-editor" hidden>
+            <div class="field">
+              <label for="script-input">Paste the latest version</label>
+              <textarea id="script-input" rows="16" lang="vi" spellcheck="false"></textarea>
+            </div>
+            <div class="settings__row">
+              <button class="btn btn--primary" type="submit" id="script-save">Save</button>
+              <button class="btn" type="button" id="script-cancel">Cancel</button>
+            </div>
+            <p class="hint">Comments stay on their words. If you remove those words, the comment moves to the end of the list.</p>
+          </form>
+          <p class="hint signin__error" id="script-error" role="alert"></p>
+        </div>
+        <aside class="comments card" id="comments-panel" aria-label="Comments" hidden>
+          <div class="comments__head">
+            <h2 class="eyebrow">Comments</h2>
+            <label class="comments__resolved"><input type="checkbox" id="comments-show-resolved"> Show resolved</label>
+            <button class="icon-btn" type="button" id="comments-close" aria-label="Close comments">×</button>
+          </div>
+          <form class="comment-new" id="comment-form" hidden>
+            <blockquote class="comment__quote" id="comment-quote"></blockquote>
+            <textarea id="comment-body" rows="3" placeholder="Your comment…" aria-label="Your comment" required></textarea>
+            <div class="settings__row">
+              <button class="btn btn--primary" type="submit" id="comment-save">Comment</button>
+              <button class="btn" type="button" id="comment-cancel">Cancel</button>
+            </div>
+          </form>
+          <p class="hint" id="comments-empty">Select some text to comment on it.</p>
+          <ul class="comments__list" id="comments-list"></ul>
+        </aside>
+      </div>
+      <button class="btn btn--primary comment-sel" type="button" id="comment-sel-btn" hidden>Comment</button>
+    </section>
 
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/recorder.js"></script>
+  <script src="js/script.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

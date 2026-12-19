@@ -452,6 +452,7 @@
     applyRole();
     render();
     loadRecordings();
+    window.ScriptView.start();
   }
 
   // The teacher sees everything but only writes the corrections box.
@@ -598,6 +599,7 @@
     recordings = []; pending = null; listKey = ''; compareKey = '';
     $('rec-list').innerHTML = '';
     applyRole();
+    window.ScriptView.reset();
     $('app').hidden = true;
     $('signin').hidden = false;
     $('code-form').hidden = true;

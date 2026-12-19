@@ -218,6 +218,56 @@ window.Sync = (function () {
       return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
     },
 
+    // ---------- script + comments (online; js/script.js caches them) ----------
+    // Whose script is shown: your own, or (teacher) your student's.
+    async ownerId() { return viewing || await userId(); },
+    async myId() { return userId(); },
+
+    async getScript() {
+      const uid = await this.ownerId();
+      const { data, error } = await client.from('script').select('body,updated_at').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      return data || { body: '', updated_at: null };
+    },
+
+    async saveScript(body, previousBody) {
+      const uid = await userId();
+      if (!uid || viewing) throw new Error('Only the owner can edit the script');
+      const { data, error } = await client.from('script')
+        .upsert({ user_id: uid, body, previous_body: previousBody || '', updated_at: new Date().toISOString() })
+        .select('body,updated_at').single();
+      if (error) throw error;
+      return data;
+    },
+
+    async listComments() {
+      const uid = await this.ownerId();
+      const { data, error } = await client.from('script_comments')
+        .select('id,author_id,parent_id,quote,prefix,start_at,body,resolved,created_at')
+        .eq('owner_id', uid).order('created_at');
+      if (error) throw error;
+      return data;
+    },
+
+    async addComment(c) {
+      const owner = await this.ownerId();
+      const { data, error } = await client.from('script_comments')
+        .insert({ owner_id: owner, parent_id: c.parent_id || null, quote: c.quote || '', prefix: c.prefix || '', start_at: c.start_at || 0, body: c.body })
+        .select('id,author_id,parent_id,quote,prefix,start_at,body,resolved,created_at').single();
+      if (error) throw error;
+      return data;
+    },
+
+    async updateComment(id, fields) {
+      const { error } = await client.from('script_comments').update(fields).eq('id', id);
+      if (error) throw error;
+    },
+
+    async deleteComment(id) {
+      const { error } = await client.from('script_comments').delete().eq('id', id);
+      if (error) throw error;
+    },
+
     // Upload everything (used after importing a backup).
     async pushAll(state) {
       const uid = await userId();
