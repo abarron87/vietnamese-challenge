@@ -38,7 +38,7 @@ Never rename an element `id` or `data-*` attribute without the developer's agree
 
 - Plain HTML + CSS + JavaScript. No framework, no build step, no npm dependencies.
 - Data is synced through a free **Supabase** database (`js/sync.js`), so phone and computer share it. The app also keeps a copy in `localStorage` so it opens instantly. Supabase JS is loaded from a CDN (no build step).
-- Sign-in is passwordless: an emailed 6-digit code (the email also has a link). Public sign-ups are off; only `APP_EMAIL` has an account. Row Level Security limits every row to its owner.
+- Sign-in: Alex uses an emailed 6-digit code (the email also has a link). The teacher uses a password: `node scripts/teacher.mjs` creates her account and prints a one-time "choose your password" link that Alex sends her himself (Resend's test sender can only email Alex). Public sign-ups are off. Row Level Security limits every row to its owner; the teacher (a row in `shares`) can also read Alex's days, settings and recordings and write corrections via the `set_corrections` function.
 - **Keys live in `.env.local`** (git-ignored; template in `.env.example`). `node scripts/config.mjs` generates `js/config.js` (also git-ignored) from it; on deploy, GitHub Actions generates it from repo variables.
 - **Claude manages the database**: schema changes go in a new numbered file in `supabase/migrations/` (idempotent SQL), then run `node scripts/supabase-setup.mjs`, which applies migrations, auth settings and config via the Supabase Management API using `SUPABASE_ACCESS_TOKEN`. Never print or commit that token or the secret key.
 - One-time account setup (GitHub personal account, Supabase project): [docs/SETUP.md](docs/SETUP.md).

@@ -16,7 +16,13 @@ Emails go through **Resend** (free, 100/day), connected as Supabase's custom SMT
 
 Codes, not links: on iPhone, long-pressing a link loads a preview, which uses up a one-time link.
 
-**Teacher access:** she signs in with *your* email while you're on a call, and you read her the code. She then shares your account (and can fill in the corrections box).
+**Teacher access:** she has her own account with a password. No email is involved:
+
+1. Run `node scripts/teacher.mjs her@email.com` (her email is then remembered in `.env.local`).
+2. It prints a link. Send it to her yourself (WhatsApp, text). It works once, within 1 hour.
+3. She opens it, chooses a password, and is in. Next time: her email + password ("Use a password instead" on the sign-in screen; the app remembers that choice).
+
+She sees your days, calendar, notes and recordings, and can write in the corrections box. She can't change or delete anything else. Forgot her password? Run `node scripts/teacher.mjs` again and send the new link.
 
 ### Notes
 - Free projects sleep after 7 days with no use. Daily practice keeps it awake; if it sleeps, click **Restore** in the dashboard. Data is kept.

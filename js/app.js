@@ -123,7 +123,7 @@
 
     $('done-btn').setAttribute('aria-pressed', String(day.done));
     $('lesson-toggle').checked = day.lesson;
-    $('corrections-field').hidden = !day.lesson;
+    $('corrections-field').hidden = !Sync.isViewer && !day.lesson && !day.corrections.trim();
     // Don't overwrite a field while it's being typed in.
     for (const f of ['did', 'corrections', 'note']) if (document.activeElement !== $(f)) $(f).value = day[f];
     $('note-label').textContent = rel === 0 ? 'Note for tomorrow' : 'Note for the next day';
@@ -290,7 +290,7 @@
   let listKey = '';              // avoids rebuilding players (and stopping playback) when nothing changed
   const urlCache = {};           // path -> { url, until }
 
-  const recEnabled = () => Sync.enabled && Recorder.supported && appShown;
+  const recEnabled = () => Sync.enabled && appShown && (Recorder.supported || Sync.isViewer);
   const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
   const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -314,11 +314,11 @@
   function setRecStatus(text) { $('rec-status').textContent = text; }
 
   function renderRecordings() {
-    $('rec-card').hidden = !recEnabled();
+    $('rec-card').hidden = !recEnabled() || (Sync.isViewer && !recordings.some((r) => r.date === selected));
     if (!recEnabled()) { $('compare').hidden = true; return; }
 
     const isToday = selected === todayKey();
-    $('rec-controls').hidden = !isToday && !Recorder.recording && !pending;
+    $('rec-controls').hidden = Sync.isViewer || (!isToday && !Recorder.recording && !pending);
     const btn = $('rec-btn');
     btn.setAttribute('aria-pressed', String(Recorder.recording));
     $('rec-label').textContent = Recorder.recording ? 'Stop' : pending ? 'Retry upload' : 'Record';
@@ -333,7 +333,7 @@
         const li = document.createElement('li');
         li.className = 'rec__item';
         li.innerHTML = `<span class="rec__meta">${clock(r.created_at)} · ${mmss(r.duration_ms)}</span>
-          <button class="rec__del" data-id="${r.id}">Delete</button>
+          ${Sync.isViewer ? '' : `<button class="rec__del" data-id="${r.id}">Delete</button>`}
           <audio controls preload="metadata" data-path="${r.path}"></audio>`;
         ul.appendChild(li);
       }
@@ -449,12 +449,39 @@
     $('signout-btn').hidden = !Sync.enabled;
     if (!Sync.enabled) $('sync-status').textContent = 'Data is stored on this device only.';
     $('target-date').value = state.settings.targetDate;
+    applyRole();
     render();
     loadRecordings();
   }
 
+  // The teacher sees everything but only writes the corrections box.
+  function applyRole() {
+    const v = Sync.isViewer;
+    document.body.classList.toggle('is-viewer', v);
+    $('viewer-note').hidden = !v;
+    for (const id of ['done-btn', 'lesson-toggle', 'did', 'note', 'target-date']) $(id).disabled = v;
+    $('import-label').hidden = v;
+  }
+
   const EMAIL_KEY = 'vn-challenge-email';
+  const MODE_KEY = 'vn-challenge-signin-mode';
   $('signin-email').value = localStorage.getItem(EMAIL_KEY) || '';
+
+  let passwordMode = localStorage.getItem(MODE_KEY) === 'password';
+  function renderSigninMode() {
+    $('password-field').hidden = !passwordMode;
+    $('signin-password').required = passwordMode;
+    $('signin-btn').textContent = passwordMode ? 'Sign in' : 'Email me a code';
+    $('mode-toggle').textContent = passwordMode ? 'Email me a code instead' : 'Use a password instead';
+  }
+  renderSigninMode();
+  $('mode-toggle').addEventListener('click', () => {
+    passwordMode = !passwordMode;
+    localStorage.setItem(MODE_KEY, passwordMode ? 'password' : 'code');
+    $('signin-error').textContent = '';
+    renderSigninMode();
+    (passwordMode && $('signin-email').value ? $('signin-password') : $('signin-email')).focus();
+  });
 
   async function busy(btn, errEl, fn) {
     errEl.textContent = '';
@@ -464,7 +491,10 @@
 
   function friendlyAuthError(err) {
     const m = (err && err.message) || String(err);
+    if (/invalid login credentials/i.test(m)) return 'Wrong email or password.';
     if (/signups not allowed|not found|Signups/i.test(m)) return "That email isn't set up for this app.";
+    if (/password should be|at least/i.test(m)) return 'Use at least 8 characters.';
+    if (/different from the old/i.test(m)) return 'Choose a password you haven’t used here before.';
     if (/expired|invalid/i.test(m)) return 'That code is wrong or has expired. Check the latest email, or send a new one.';
     if (/failed to fetch|network|load failed/i.test(m)) return "Couldn't reach the server. Check your connection and try again.";
     if (/rate|seconds/i.test(m)) return 'Too many emails just now. Wait a minute and try again.';
@@ -475,6 +505,13 @@
     e.preventDefault();
     busy($('signin-btn'), $('signin-error'), async () => {
       const email = $('signin-email').value.trim();
+      if (passwordMode) {
+        await Sync.signInWithPassword(email, $('signin-password').value);
+        localStorage.setItem(EMAIL_KEY, email);
+        $('signin-password').value = '';
+        await onSignedIn();
+        return;
+      }
       await Sync.sendCode(email);
       localStorage.setItem(EMAIL_KEY, email);
       $('code-sent').textContent = `We emailed a code to ${email}. It can take a minute, and check spam the first time.`;
@@ -496,11 +533,59 @@
   $('code-back').addEventListener('click', () => { $('code-form').hidden = true; $('signin-form').hidden = false; });
 
   let appShown = false;
-  async function onSignedIn() {
-    if (appShown) return;
-    await refreshFromServer();
-    showApp();
+  let choosingPassword = false;
+  let signingIn = null; // the sign-in event and the form can both call this: run it once
+  function onSignedIn() {
+    if (appShown || choosingPassword) return Promise.resolve();
+    signingIn = signingIn || (async () => {
+      try { await Sync.loadRole(); await refreshFromServer(); showApp(); }
+      finally { signingIn = null; }
+    })();
+    return signingIn;
   }
+
+  // Link from scripts/teacher.mjs: ?pw=<token>. Signs in, then asks for a new password.
+  async function handlePasswordLink() {
+    const token = new URLSearchParams(location.search).get('pw');
+    if (!token) return false;
+    history.replaceState(null, '', location.pathname); // the link works once; don't keep it around
+    choosingPassword = true;
+    $('signin').hidden = false;
+    $('signin-form').hidden = true;
+    $('code-form').hidden = true;
+    try {
+      await Sync.verifyPasswordLink(token);
+    } catch (err) {
+      choosingPassword = false;
+      $('signin-form').hidden = false;
+      passwordMode = true; renderSigninMode();
+      $('signin-error').textContent = /expired|invalid/i.test(err.message || '')
+        ? 'This password link has expired or was already used. Ask for a new one.'
+        : friendlyAuthError(err);
+      return true;
+    }
+    const email = await Sync.email();
+    $('setpw-email').value = email;
+    $('setpw-intro').textContent = `Choose a password for ${email}.`;
+    $('setpw-form').hidden = false;
+    $('setpw-password').focus();
+    return true;
+  }
+
+  $('setpw-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('setpw-btn'), $('setpw-error'), async () => {
+      await Sync.setPassword($('setpw-password').value);
+      localStorage.setItem(EMAIL_KEY, $('setpw-email').value);
+      localStorage.setItem(MODE_KEY, 'password');
+      passwordMode = true; renderSigninMode();
+      $('signin-email').value = $('setpw-email').value;
+      $('setpw-password').value = '';
+      $('setpw-form').hidden = true;
+      choosingPassword = false;
+      await onSignedIn();
+    });
+  });
   Sync.onSignedIn(onSignedIn);
 
   $('signout-btn').addEventListener('click', async () => {
@@ -512,18 +597,24 @@
     if (Recorder.recording) Recorder.cancel();
     recordings = []; pending = null; listKey = ''; compareKey = '';
     $('rec-list').innerHTML = '';
+    applyRole();
     $('app').hidden = true;
     $('signin').hidden = false;
     $('code-form').hidden = true;
+    $('setpw-form').hidden = true;
     $('signin-form').hidden = false;
   });
 
   (async function start() {
     if (!Sync.enabled) return showApp();
+    if (await handlePasswordLink()) return;
     if (await Sync.isSignedIn()) {
       showApp();                 // show cached data instantly…
-      await refreshFromServer(); // …then update from the server
+      await Sync.loadRole();     // …then check who's signed in (teacher or not)…
+      await refreshFromServer(); // …and update from the server
+      applyRole();
       render();
+      loadRecordings();
     } else {
       $('signin').hidden = false;
     }

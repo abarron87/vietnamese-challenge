@@ -7,7 +7,8 @@
 // Steps:
 //   1. Fetch the project URL + publishable key → save to .env.local
 //   2. Run every SQL file in supabase/migrations (in name order)
-//   3. Configure auth: passwordless email code, no public sign-ups, allowed redirect URLs
+//   3. Configure auth: email code (you) or password (teacher, see scripts/teacher.mjs),
+//      no public sign-ups, allowed redirect URLs
 //   4. Make sure APP_EMAIL has an account
 //   5. Regenerate js/config.js
 // Secrets are never printed.
@@ -52,7 +53,7 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
 }
 
 // 3. Auth
-step('Configuring sign-in (email code, no public sign-ups)');
+step('Configuring sign-in (email code or password, no public sign-ups)');
 const site = env.SITE_URL.replace(/\/?$/, '/');
 const authBase = {
   site_url: site,
@@ -60,6 +61,7 @@ const authBase = {
   disable_signup: true,
   external_email_enabled: true,
   mailer_otp_exp: 3600,
+  password_min_length: 8,
 };
 // Email: with RESEND_API_KEY, send through Resend (custom SMTP), which also unlocks a
 // custom template showing a 6-digit code. Codes survive iPhone link previews; links don't.

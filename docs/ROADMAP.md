@@ -4,6 +4,7 @@ The challenge runs ~6 weeks (17 Dec 2026 → 1–7 Feb 2027). The daily task is 
 
 ## Done
 
+- **v1.3**: teacher account. Her own email + password (set from a one-time link Alex sends; `node scripts/teacher.mjs`). She sees Alex's days, calendar and recordings and writes the corrections box; everything else is read-only for her. Corrections now show whenever they have text, lesson or not.
 - **v1**: countdown, streak, focus note from last time, note for tomorrow, lesson toggle + corrections, journey calendar, export/import, installable to home screen.
 - **v1.2**: recording. Record button on Today (records AAC so it plays on iPhone and desktop), uploads to a private Supabase Storage bucket (`recordings/<user id>/<date>/…`), counts as "I spoke my script". Several per day, playback, delete, and a "Then and now" player (first vs latest recording). Stops automatically after 10 minutes. Passwordless sign-in by 6-digit code via Resend.
 - **v1.1**: one "I spoke my script" box + "What I did" note (replaced the three category ticks); Supabase sync with email/password sign-in, so phone and computer share data.
@@ -21,7 +22,6 @@ The challenge runs ~6 weeks (17 Dec 2026 → 1–7 Feb 2027). The daily task is 
 
 - Offline support (service worker) so the app opens with no signal.
 - Daily reminder (a phone alarm is simpler than web push on iPhone).
-- Teacher access to add corrections directly.
 
 ## Not planned
 
