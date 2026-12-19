@@ -12,7 +12,7 @@ window.ScriptView = (function () {
   const Sync = window.Sync;
   const CACHE_KEY = 'vn-challenge-script';
   const OWNER_NAME = 'Alex';
-  const TEACHER_NAME = 'Cô';
+  const TEACHER_NAME = 'Cô Hoa';
   const PREFIX_LEN = 32;
   const REFRESH_MS = 30 * 1000;
 
