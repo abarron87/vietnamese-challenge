@@ -44,6 +44,7 @@ Never rename an element `id` or `data-*` attribute without the developer's agree
 - One-time account setup (GitHub personal account, Supabase project): [docs/SETUP.md](docs/SETUP.md).
 - Mobile first: designed for a phone screen at a glance, installable to the home screen (web app manifest).
 - Script tab (`js/script.js`): one `script` row per owner + `script_comments` anchored by quote, prefix and position. Also owns the Today/Script tabs. Online, cached in `localStorage`.
+- Dialogue tab (`js/dialogue.js`): questions from the teacher (audio + Vietnamese text) in `dialogue_questions`, clips in the `recordings` bucket at `<owner id>/dialogue/`. Each day shows ~7 of them in rotation (whole pool every 5 days); answers are `recordings` rows with `question_id`, and an answer ticks "I spoke my script". Source videos/audio and the manifest live in git-ignored `local/` (`local/dialogue/questions.json` + `clips/`); `node scripts/dialogue.mjs` uploads them.
 - Recordings: audio in a private Supabase Storage bucket `recordings` (files under `<user id>/<date>/`), listed in the `recordings` table (`js/recorder.js`, `js/sync.js`). Online only.
 - Hosting: GitHub Pages from Alex's **personal** GitHub account (not the professional `alexfips18` one). See [README.md](README.md).
 - Run locally: `node scripts/config.mjs && npx serve -l 5173 .`

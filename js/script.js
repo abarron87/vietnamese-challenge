@@ -4,7 +4,7 @@
  *    before it and its position), so it finds its place again after the text is edited.
  *    If the quote is gone, the comment is listed at the end as "text changed".
  *  - Comments open in a panel: beside the text on a wide screen, a sheet from the bottom on a phone.
- *  - Also owns the Today / Script tabs (#script in the address remembers the tab).
+ *  - Also owns the Today / Dialogue / Script tabs (#dialogue or #script in the address remembers the tab).
  * Online, with a cached copy in localStorage so it opens instantly. Uses window.Sync. */
 window.ScriptView = (function () {
   'use strict';
@@ -32,13 +32,14 @@ window.ScriptView = (function () {
   const saveCache = () => localStorage.setItem(CACHE_KEY, JSON.stringify(data));
 
   // ---------- tabs ----------
-  const currentView = () => (location.hash === '#script' ? 'script' : 'today');
+  const VIEWS = ['today', 'dialogue', 'script'];
+  const currentView = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today');
 
   function showView(view, push) {
-    if (push) history.replaceState(null, '', view === 'script' ? '#script' : location.pathname + location.search);
+    if (push) history.replaceState(null, '', view === 'today' ? location.pathname + location.search : '#' + view);
     for (const t of document.querySelectorAll('.tabs__tab')) t.setAttribute('aria-selected', String(t.dataset.view === view));
-    $('view-today').hidden = view !== 'today';
-    $('view-script').hidden = view !== 'script';
+    for (const v of VIEWS) $('view-' + v).hidden = v !== view;
+    window.DialogueView.shown(view === 'dialogue');
     $('app').classList.toggle('app--wide', view === 'script');
     if (view === 'script') { render(); refresh(); } else { hideSelButton(); }
     clearInterval(refreshTimer);

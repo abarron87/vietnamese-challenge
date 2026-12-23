@@ -183,13 +183,14 @@ window.Sync = (function () {
     // ---------- recordings (online only) ----------
     async listRecordings() {
       const uid = viewing || await userId();
-      const { data, error } = await client.from('recordings').select('id,date,path,duration_ms,mime,created_at')
+      const { data, error } = await client.from('recordings').select('id,date,path,duration_ms,mime,created_at,question_id')
         .eq('user_id', uid).order('created_at');
       if (error) throw error;
       return data;
     },
 
-    async uploadRecording(date, { blob, mime, durationMs }) {
+    // questionId: set when this is an answer on the Dialogue tab.
+    async uploadRecording(date, { blob, mime, durationMs }, questionId) {
       const uid = await userId();
       if (!uid) throw new Error('Not signed in');
       const ext = mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : 'm4a';
@@ -197,8 +198,8 @@ window.Sync = (function () {
       const up = await client.storage.from('recordings').upload(path, blob, { contentType: mime, upsert: false });
       if (up.error) throw up.error;
       const { data, error } = await client.from('recordings')
-        .insert({ date, path, duration_ms: Math.round(durationMs), mime })
-        .select('id,date,path,duration_ms,mime,created_at').single();
+        .insert({ date, path, duration_ms: Math.round(durationMs), mime, question_id: questionId || null })
+        .select('id,date,path,duration_ms,mime,created_at,question_id').single();
       if (error) { await client.storage.from('recordings').remove([path]); throw error; }
       return data;
     },
@@ -216,6 +217,15 @@ window.Sync = (function () {
       const { data, error } = await client.storage.from('recordings').createSignedUrls(paths, 3600);
       if (error) throw error;
       return Object.fromEntries(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    },
+
+    // ---------- dialogue questions (added by scripts/dialogue.mjs) ----------
+    async listQuestions() {
+      const uid = viewing || await userId();
+      const { data, error } = await client.from('dialogue_questions')
+        .select('id,key,sort,text,path,duration_ms,added_on').eq('owner_id', uid).order('sort');
+      if (error) throw error;
+      return data;
     },
 
     // ---------- script + comments (online; js/script.js caches them) ----------

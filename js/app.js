@@ -284,7 +284,7 @@
   // ---------- recordings ----------
   const Recorder = window.Recorder;
   const MAX_MS = 10 * 60 * 1000; // stop automatically after 10 minutes
-  let recordings = [];           // [{ id, date, path, duration_ms, mime, created_at }], oldest first
+  let recordings = [];           // [{ id, date, path, duration_ms, mime, created_at }], oldest first (Today only: no dialogue answers)
   let pending = null;            // a recording that failed to upload: { date, result }
   let timer = null;
   let listKey = '';              // avoids rebuilding players (and stopping playback) when nothing changed
@@ -306,7 +306,7 @@
 
   async function loadRecordings() {
     if (!recEnabled()) return;
-    try { recordings = await Sync.listRecordings(); listKey = ''; }
+    try { recordings = (await Sync.listRecordings()).filter((r) => !r.question_id); listKey = ''; }
     catch (err) { $('rec-status').textContent = `Couldn't load recordings (${err.message}).`; }
     renderRecordings();
   }
@@ -318,10 +318,12 @@
     if (!recEnabled()) { $('compare').hidden = true; return; }
 
     const isToday = selected === todayKey();
-    $('rec-controls').hidden = Sync.isViewer || (!isToday && !Recorder.recording && !pending);
+    const mine = Recorder.by === 'today';
+    $('rec-controls').hidden = Sync.isViewer || (!isToday && !mine && !pending);
     const btn = $('rec-btn');
-    btn.setAttribute('aria-pressed', String(Recorder.recording));
-    $('rec-label').textContent = Recorder.recording ? 'Stop' : pending ? 'Retry upload' : 'Record';
+    btn.setAttribute('aria-pressed', String(mine));
+    btn.disabled = Recorder.recording && !mine; // the Dialogue tab is using the mic
+    $('rec-label').textContent = mine ? 'Stop' : pending ? 'Retry upload' : 'Record';
 
     const list = recordings.filter((r) => r.date === selected);
     const key = selected + '|' + list.map((r) => r.id).join(',');
@@ -369,10 +371,7 @@
       const saved = await Sync.uploadRecording(date, result);
       pending = null;
       recordings.push(saved);
-      if (!(state.days[date] && state.days[date].done)) {
-        const day = Object.assign({}, getDay(date), { done: true });
-        setDay(date, day);
-      }
+      markSpoken(date);
       setRecStatus('Saved.');
       setTimeout(() => { if ($('rec-status').textContent === 'Saved.') setRecStatus(''); }, 2000);
     } catch (err) {
@@ -381,6 +380,14 @@
     }
     render();
   }
+
+  // A recording (here or on the Dialogue tab) ticks "I spoke my script" for its day.
+  function markSpoken(date) {
+    if (state.days[date] && state.days[date].done) return;
+    setDay(date, Object.assign({}, getDay(date), { done: true }));
+    render();
+  }
+  window.App = { markSpoken, todayKey, addDays, diffDays, fmt };
 
   async function stopRecording() {
     clearInterval(timer);
@@ -395,9 +402,10 @@
     btn.disabled = true;
     try {
       if (pending) { await upload(pending.date, pending.result); return; }
-      if (Recorder.recording) { await stopRecording(); return; }
+      if (Recorder.by === 'today') { await stopRecording(); return; }
+      if (Recorder.recording) return;
       setRecStatus('');
-      await Recorder.start();
+      await Recorder.start('today');
       $('rec-time').textContent = '0:00';
       timer = setInterval(() => {
         $('rec-time').textContent = mmss(Recorder.elapsed());
@@ -413,6 +421,7 @@
       render();
     } finally {
       btn.disabled = false;
+      render();
     }
   });
 
@@ -453,6 +462,7 @@
     render();
     loadRecordings();
     window.ScriptView.start();
+    window.DialogueView.start();
   }
 
   // The teacher sees everything but only writes the corrections box.
@@ -600,6 +610,7 @@
     $('rec-list').innerHTML = '';
     applyRole();
     window.ScriptView.reset();
+    window.DialogueView.reset();
     $('app').hidden = true;
     $('signin').hidden = false;
     $('code-form').hidden = true;

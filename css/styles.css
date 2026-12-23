@@ -624,3 +624,101 @@ body.sheet-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Dialogue tab ----------
+   Markup: #view-dialogue; blocks are li.dlg built by js/dialogue.js, each with a
+   question row (.dlg__q) and an answer row (.dlg__a). States: .is-recording, .is-answered.
+   Reads like a chat: the question comes in on the card, the answer sits in a tinted
+   "my side" panel underneath. The question number is a chip that turns gold once answered. */
+.dialogue { gap: 14px; }
+.dialogue__intro { margin: -4px 0 0; text-align: center; font-size: 14px; }
+.dialogue__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: dlg; }
+
+.dlg {
+  counter-increment: dlg;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
+}
+.dlg__row { display: grid; gap: 10px; padding: 14px 16px 12px; }
+.dlg__label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-muted);
+}
+
+/* Row 1: the question (number chip + label, player, "Show text") */
+.dlg__q .dlg__label::before {
+  content: counter(dlg);
+  min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  display: inline-grid; place-items: center;
+  background: var(--c-surface-2); border: 1px solid var(--c-border);
+  color: var(--c-text); font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  transition: background .2s, border-color .2s, color .2s;
+}
+.dlg audio { display: block; width: 100%; height: var(--tap); border-radius: 999px; }
+.dlg__text { margin: -2px 0 0; }
+.dlg__text summary {
+  list-style: none; cursor: pointer; width: fit-content;
+  min-height: var(--tap); margin: -4px 0 -6px; padding: 0 12px 0 2px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 600; color: var(--c-muted); border-radius: var(--radius-sm);
+  -webkit-user-select: none; user-select: none;
+}
+.dlg__text summary::-webkit-details-marker { display: none; }
+.dlg__text summary::before { /* eye-ish chevron that turns on open */
+  content: ""; width: 7px; height: 7px; margin: 0 4px 2px 4px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg);
+  transition: transform .2s var(--ease);
+}
+.dlg__text[open] summary::before { transform: rotate(45deg); margin-bottom: 5px; }
+.dlg__text summary:hover { color: var(--c-text); }
+.dlg__text p {
+  margin: 8px 0 2px; padding: 10px 14px;
+  background: var(--c-surface-2); border-radius: 4px var(--radius-sm) var(--radius-sm) var(--radius-sm);
+  font-size: 18px; line-height: 1.4; animation: text-in .2s var(--ease);
+}
+@keyframes text-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Row 2: my answer, on a tinted panel with a gold edge on the left */
+.dlg__a {
+  gap: 12px; padding-top: 12px; padding-bottom: 14px;
+  background: color-mix(in srgb, var(--c-surface-2) 70%, var(--c-surface));
+  border-top: 1px solid var(--c-border);
+}
+.dlg__a .dlg__label::before { /* small mic dot, echoes the Record icon */
+  content: ""; width: 8px; height: 8px; margin: 0 2px 0 8px; border-radius: 50%; background: var(--c-red);
+}
+.dlg__controls { gap: 12px; }
+.dlg__rec { min-height: 48px; padding: 0 22px 0 16px; font-size: 16px; background: var(--c-surface); }
+.dlg__rec[aria-pressed="true"] { background: var(--c-red); }
+.dlg__time:empty { display: none; }
+.dlg__answers { margin-top: -2px; }
+.dialogue .rec__row:not([hidden]) ~ .rec__list { border-top: 0; }
+.dlg__answers .rec__item { padding: 4px 0 8px; }
+.dlg__answers .rec__item:first-child { padding-top: 0; }
+.dlg__answers audio { background: var(--c-surface); }
+/* A past day (or the teacher's view) with nothing recorded: say so instead of an empty row. */
+.dlg__a:has(> .dlg__controls[hidden]):has(> .dlg__answers:empty)::after {
+  content: "Not answered"; font-size: 14px; color: var(--c-muted); font-style: italic; margin-top: -4px;
+}
+
+/* Answered: gold number chip and a gold tick on "My answer" */
+.dlg.is-answered .dlg__q .dlg__label::before { background: var(--c-gold); border-color: var(--c-gold); color: var(--c-on-gold); }
+.dlg.is-answered .dlg__a .dlg__label::after { content: "✓"; color: var(--c-gold-ink); font-size: 14px; letter-spacing: 0; }
+
+/* Recording: red ring around the whole block, red mic dot pulses */
+.dlg.is-recording { border-color: var(--c-red); box-shadow: 0 0 0 1px var(--c-red), var(--shadow-red); }
+.dlg.is-recording .dlg__a { background: color-mix(in srgb, var(--c-red) 7%, var(--c-surface)); }
+.dlg.is-recording .dlg__a .dlg__label { color: var(--c-red-ink); }
+.dlg.is-recording .dlg__a .dlg__label::before { animation: dot-pulse 1s ease-in-out infinite alternate; }
+@keyframes dot-pulse { to { opacity: .25; } }
+
+/* Script is the third, quieter tab: smaller, sized to its label, not an equal segment. */
+.tabs__tab--minor { flex: 0 0 auto; padding: 0 16px; font-size: 14px; font-weight: 500; }
+.tabs__tab--minor::before {
+  content: ""; width: 12px; height: 14px; flex: none; opacity: .7;
+  border: 1.5px solid currentColor; border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) 2px 3px / 5px 1.5px no-repeat,
+              linear-gradient(currentColor, currentColor) 2px 6.5px / 5px 1.5px no-repeat;
+}
+@media (max-width: 22.4em) { .tabs__tab--minor { padding: 0 12px; } .tabs__tab--minor::before { display: none; } }

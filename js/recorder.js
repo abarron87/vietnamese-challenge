@@ -11,14 +11,17 @@ window.Recorder = (function () {
     return TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
   }
 
-  let rec = null, stream = null, chunks = [], startedAt = 0;
+  let rec = null, stream = null, chunks = [], startedAt = 0, by = '';
 
   return {
     supported,
     get recording() { return !!rec && rec.state === 'recording'; },
+    // Who started the current recording ('today', or a Dialogue question id): one mic, one user.
+    get by() { return this.recording ? by : ''; },
     elapsed() { return rec ? Date.now() - startedAt : 0; },
 
-    async start() {
+    async start(owner) {
+      by = owner || '';
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       const type = pickType();
       rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 64000 } : undefined);

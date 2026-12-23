@@ -8,3 +8,6 @@ js/config.js
 
 .DS_Store
 node_modules/
+
+# Local working files (videos etc.) Claude can read: never committed
+local/
