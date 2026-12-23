@@ -6,6 +6,12 @@
  *    a Record button and the answers recorded for it that day.
  *  - Recording an answer ticks "I spoke my script" for that day (window.App.markSpoken).
  *  - ‹ › go back to earlier days, like the Today tab. You record on today only.
+ *  - Comments on an answer (from the teacher or Alex), like the Script tab's: threads with
+ *    replies, Resolve, Delete. A comment can be pinned to the moment the audio was paused at
+ *    (at_ms); tapping that time plays the answer from there. "Open comments" lists the days
+ *    that have unresolved ones, and the tab shows a badge.
+ *  - The teacher (Sync.isViewer) sees the same questions and answers, can't record or
+ *    delete answers, and can comment.
  * Online; the question list is cached in localStorage so it shows at once. */
 window.DialogueView = (function () {
   'use strict';
@@ -15,6 +21,9 @@ window.DialogueView = (function () {
   const CACHE_KEY = 'vn-challenge-dialogue';
   const PER_DAY = 8;
   const MAX_MS = 3 * 60 * 1000; // an answer stops itself after 3 minutes
+  const REFRESH_MS = 30 * 1000; // new comments from the other person show up while the tab is open
+  const OWNER_NAME = 'Alex';
+  const TEACHER_NAME = 'Cô Hoa';
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -31,6 +40,11 @@ window.DialogueView = (function () {
   let timer = null;
   let listKey = '';
   const urlCache = {};
+  let comments = [];    // recording_comments, oldest first
+  let me = null, owner = null;
+  let refreshTimer = null;
+  const showResolved = new Set(); // recording ids whose resolved threads are shown
+  const commentKeys = {};         // recording id -> what its comments last looked like
 
   try { questions = JSON.parse(localStorage.getItem(CACHE_KEY)) || []; } catch { questions = []; }
 
@@ -84,11 +98,13 @@ window.DialogueView = (function () {
   async function refresh() {
     if (!Sync.enabled || Recorder.recording) return;
     try {
-      const [qs, recs] = await Promise.all([Sync.listQuestions(), Sync.listRecordings()]);
+      const [qs, recs, cs, myId, ownerId] = await Promise.all([
+        Sync.listQuestions(), Sync.listRecordings(), Sync.listRecordingComments(), Sync.myId(), Sync.ownerId(),
+      ]);
       questions = qs;
       answers = recs.filter((r) => r.question_id);
+      comments = cs; me = myId; owner = ownerId;
       localStorage.setItem(CACHE_KEY, JSON.stringify(questions));
-      listKey = '';
       if (!pending) setStatus('');
     } catch (err) {
       setStatus(`Couldn't reach the server (${err.message}).`);
@@ -109,13 +125,218 @@ window.DialogueView = (function () {
 
     const list = questionsFor(selected);
     $('dlg-empty').hidden = list.length > 0;
-    $('dlg-intro').hidden = !list.length;
+    $('dlg-viewer-note').hidden = !Sync.isViewer;
+    $('dlg-intro').hidden = !list.length || Sync.isViewer; // the teacher has her own note
+    renderInbox();
 
     const dayAnswers = answers.filter((a) => a.date === selected);
     const key = [selected, list.map((q) => q.id).join(','), dayAnswers.map((a) => a.id).join(','), Sync.isViewer].join('|');
     if (key !== listKey) { listKey = key; build(list, dayAnswers); }
     renderButtons();
+    renderComments();
   }
+
+  // ---------- comments ----------
+  const openThreads = () => comments.filter((c) => !c.parent_id && !c.resolved && answers.some((a) => a.id === c.recording_id));
+  const authorName = (c) => (c.author_id === me ? 'You' : c.author_id === owner ? OWNER_NAME : TEACHER_NAME);
+  const when = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const canDelete = (c) => c.author_id === me || me === owner;
+  const canResolve = (thread) => thread.author_id === me || me === owner; // the database allows the same
+
+  // Tab badge + the days that still have open comments (tap one to go there).
+  function renderInbox() {
+    const open = openThreads();
+    const badge = $('tab-dialogue-badge');
+    badge.hidden = !open.length;
+    badge.textContent = open.length;
+    const perDay = {};
+    for (const c of open) { const d = answers.find((a) => a.id === c.recording_id).date; perDay[d] = (perDay[d] || 0) + 1; }
+    const days = Object.keys(perDay).sort().reverse();
+    $('dlg-inbox').hidden = !days.length;
+    const box = $('dlg-inbox-days');
+    const key = days.map((d) => d + perDay[d]).join(',') + '|' + selected;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.textContent = '';
+    for (const d of days) {
+      const rel = App().diffDays(App().todayKey(), d);
+      const b = el('button', 'dlg-inbox__day' + (d === selected ? ' is-current' : ''), `${rel === 0 ? 'Today' : rel === -1 ? 'Yesterday' : App().fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })} · ${perDay[d]}`);
+      b.type = 'button'; b.dataset.date = d;
+      if (d === selected) b.setAttribute('aria-current', 'date');
+      box.appendChild(b);
+    }
+  }
+  $('dlg-inbox-days').addEventListener('click', (e) => {
+    const b = e.target.closest('.dlg-inbox__day');
+    if (b) go(b.dataset.date);
+  });
+
+  // Fills each answer's comment area. Leaves one alone while something is being typed in it.
+  function renderComments() {
+    for (const box of $('dlg-list').querySelectorAll('.rc')) {
+      const rid = box.dataset.rid;
+      const threads = comments.filter((c) => c.recording_id === rid && !c.parent_id)
+        .map((c) => ({ c, replies: comments.filter((x) => x.parent_id === c.id) }));
+      const resolvedCount = threads.filter((t) => t.c.resolved).length;
+      const shown = threads.filter((t) => !t.c.resolved || showResolved.has(rid));
+      const key = JSON.stringify([showResolved.has(rid), me, threads.map((t) => [t.c.id, t.c.resolved, t.c.body, t.replies.map((x) => x.id)])]);
+      if (commentKeys[rid] === key && box.childElementCount) continue;
+      const typing = [...box.querySelectorAll('textarea')].some((t) => t.value.trim() || document.activeElement === t);
+      if (typing) continue; // tried again on the next render
+      commentKeys[rid] = key;
+      box.textContent = '';
+
+      if (shown.length) {
+        const ul = el('ul', 'rc__threads');
+        for (const t of shown) {
+          const li = el('li', 'thread rc__thread' + (t.c.resolved ? ' is-resolved' : ''));
+          li.dataset.id = t.c.id;
+          if (t.c.at_ms != null) {
+            const at = el('button', 'rc__at', mmss(t.c.at_ms));
+            at.type = 'button'; at.dataset.action = 'seek'; at.dataset.ms = t.c.at_ms;
+            at.setAttribute('aria-label', `Play from ${mmss(t.c.at_ms)}`);
+            li.appendChild(at);
+          }
+          for (const c of [t.c, ...t.replies]) {
+            const item = el('div', 'comment');
+            const meta = el('p', 'comment__meta');
+            meta.appendChild(el('strong', null, authorName(c)));
+            meta.appendChild(document.createTextNode(' · ' + when(c.created_at)));
+            if (canDelete(c)) {
+              const del = el('button', 'comment__del btn--link', 'Delete');
+              del.type = 'button'; del.dataset.action = 'delete'; del.dataset.cid = c.id;
+              meta.appendChild(del);
+            }
+            item.appendChild(meta);
+            item.appendChild(el('p', 'comment__body', c.body));
+            li.appendChild(item);
+          }
+          const reply = el('form', 'thread__reply');
+          reply.dataset.parent = t.c.id;
+          const ta = el('textarea');
+          ta.rows = 1; ta.placeholder = 'Reply…'; ta.setAttribute('aria-label', 'Reply');
+          reply.appendChild(ta);
+          const row = el('div', 'settings__row');
+          const send = el('button', 'btn', 'Reply'); send.type = 'submit';
+          row.appendChild(send);
+          if (canResolve(t.c)) {
+            const res = el('button', 'btn', t.c.resolved ? 'Reopen' : 'Resolve');
+            res.type = 'button'; res.dataset.action = 'resolve';
+            row.appendChild(res);
+          }
+          reply.appendChild(row);
+          li.appendChild(reply);
+          ul.appendChild(li);
+        }
+        box.appendChild(ul);
+      }
+
+      const bar = el('div', 'rc__bar');
+      const add = el('button', 'btn rc__add', 'Comment');
+      add.type = 'button'; add.dataset.action = 'new';
+      bar.appendChild(add);
+      if (resolvedCount) {
+        const tog = el('button', 'btn--link rc__toggle', showResolved.has(rid) ? 'Hide resolved' : `${resolvedCount} resolved`);
+        tog.type = 'button'; tog.dataset.action = 'toggle-resolved';
+        bar.appendChild(tog);
+      }
+      box.appendChild(bar);
+
+      const form = el('form', 'rc__new');
+      form.hidden = true;
+      const pin = el('label', 'rc__pin');
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
+      pin.append(cb, el('span', 'rc__pin-label', ''));
+      pin.hidden = true;
+      const ta = el('textarea');
+      ta.rows = 2; ta.placeholder = 'Your comment…'; ta.setAttribute('aria-label', 'Your comment'); ta.required = true;
+      const row = el('div', 'settings__row');
+      const save = el('button', 'btn btn--primary', 'Comment'); save.type = 'submit';
+      const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button'; cancel.dataset.action = 'cancel';
+      row.append(save, cancel);
+      form.append(pin, ta, row);
+      box.appendChild(form);
+    }
+  }
+
+  function commentError(err) { setStatus(`Couldn't save the comment (${err.message}). Check your connection and try again.`); }
+
+  async function commentBusy(btn, fn) {
+    btn.disabled = true;
+    try { await fn(); } catch (err) { commentError(err); } finally { btn.disabled = false; }
+  }
+
+  // Clicks inside a comment area: new, cancel, seek, resolve, delete, show resolved.
+  function onCommentClick(e, box) {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    const rid = box.dataset.rid;
+    const audio = box.closest('.rec__item').querySelector('audio');
+    const form = box.querySelector('.rc__new');
+    const act = b.dataset.action;
+    if (act === 'new') {
+      // Pin to where the answer was paused, if it was played.
+      const ms = audio && audio.currentTime > 0 ? Math.round(audio.currentTime * 1000) : null;
+      form.dataset.ms = ms == null ? '' : ms;
+      form.querySelector('.rc__pin').hidden = ms == null;
+      form.querySelector('.rc__pin-label').textContent = ms == null ? '' : `At ${mmss(ms)}`;
+      form.querySelector('.rc__pin input').checked = true;
+      form.hidden = false;
+      b.hidden = true;
+      form.querySelector('textarea').focus();
+    } else if (act === 'cancel') {
+      form.hidden = true;
+      form.querySelector('textarea').value = '';
+      box.querySelector('.rc__add').hidden = false;
+    } else if (act === 'seek') {
+      if (!audio) return;
+      audio.currentTime = Number(b.dataset.ms) / 1000;
+      audio.play().catch(() => {});
+    } else if (act === 'toggle-resolved') {
+      if (showResolved.has(rid)) showResolved.delete(rid); else showResolved.add(rid);
+      renderComments();
+    } else if (act === 'resolve') {
+      const thread = comments.find((c) => c.id === b.closest('.thread').dataset.id);
+      commentBusy(b, async () => {
+        await Sync.updateRecordingComment(thread.id, { resolved: !thread.resolved });
+        thread.resolved = !thread.resolved;
+        render();
+      });
+    } else if (act === 'delete') {
+      const cid = b.dataset.cid;
+      const isThread = !comments.find((c) => c.id === cid).parent_id;
+      if (!confirm(isThread ? 'Delete this comment and its replies?' : 'Delete this reply?')) return;
+      commentBusy(b, async () => {
+        await Sync.deleteRecordingComment(cid);
+        comments = comments.filter((c) => c.id !== cid && c.parent_id !== cid);
+        render();
+      });
+    }
+  }
+
+  $('dlg-list').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const box = e.target.closest('.rc');
+    if (!box) return;
+    const form = e.target;
+    const ta = form.querySelector('textarea');
+    const body = ta.value.trim();
+    if (!body) return;
+    const btn = form.querySelector('[type="submit"]');
+    commentBusy(btn, async () => {
+      let c;
+      if (form.classList.contains('rc__new')) {
+        const pinned = form.dataset.ms !== '' && form.querySelector('.rc__pin input').checked;
+        c = await Sync.addRecordingComment({ recording_id: box.dataset.rid, at_ms: pinned ? Number(form.dataset.ms) : null, body });
+      } else {
+        c = await Sync.addRecordingComment({ recording_id: box.dataset.rid, parent_id: form.dataset.parent, body });
+      }
+      comments.push(c);
+      ta.value = '';
+      ta.blur(); // otherwise renderComments() thinks it's still being typed in and skips it
+      render();
+    });
+  });
 
   // Rebuilds the blocks (only when the day, questions or answers change, so playback isn't cut off).
   function build(list, dayAnswers) {
@@ -142,7 +363,7 @@ window.DialogueView = (function () {
 
       // Row 2: my answer
       const aRow = el('div', 'dlg__row dlg__a');
-      aRow.appendChild(el('span', 'dlg__label', 'My answer'));
+      aRow.appendChild(el('span', 'dlg__label', Sync.isViewer ? `${OWNER_NAME}'s answer` : 'My answer'));
       const controls = el('div', 'rec__row dlg__controls');
       const btn = el('button', 'rec__btn dlg__rec');
       btn.type = 'button'; btn.dataset.qid = q.id; btn.setAttribute('aria-pressed', 'false');
@@ -158,6 +379,9 @@ window.DialogueView = (function () {
         const au = el('audio'); au.controls = true; au.preload = 'metadata'; au.dataset.path = a.path;
         paths.push(a.path);
         item.appendChild(au);
+        const rc = el('div', 'rc'); rc.dataset.rid = a.id; // comments: filled by renderComments()
+        item.appendChild(rc);
+        delete commentKeys[a.id];
         ul.appendChild(item);
       }
       aRow.appendChild(ul);
@@ -214,6 +438,8 @@ window.DialogueView = (function () {
   }
 
   $('dlg-list').addEventListener('click', async (e) => {
+    const box = e.target.closest('.rc');
+    if (box) { onCommentClick(e, box); return; }
     const btn = e.target.closest('.dlg__rec');
     if (btn) {
       const qid = btn.dataset.qid;
@@ -246,10 +472,12 @@ window.DialogueView = (function () {
     const del = e.target.closest('.rec__del');
     if (del) {
       const a = answers.find((x) => x.id === del.dataset.id);
-      if (!a || !confirm('Delete this answer? This can’t be undone.')) return;
+      const n = comments.filter((c) => c.recording_id === a.id).length;
+      if (!a || !confirm(n ? `Delete this answer and its ${n} comment${n > 1 ? 's' : ''}? This can’t be undone.` : 'Delete this answer? This can’t be undone.')) return;
       try {
         await Sync.deleteRecording(a);
         answers = answers.filter((x) => x.id !== a.id);
+        comments = comments.filter((c) => c.recording_id !== a.id);
         render();
       } catch (err) { setStatus(`Couldn't delete (${err.message}).`); }
     }
@@ -290,14 +518,22 @@ window.DialogueView = (function () {
     // Called by the tabs (js/script.js) when this view is shown or hidden.
     shown(on) {
       visible = on;
-      if (on && started) { render(); refresh(); }
+      clearInterval(refreshTimer);
+      if (on && started) {
+        render(); refresh();
+        refreshTimer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, REFRESH_MS);
+      }
     },
     // Called by app.js on sign-out.
     reset() {
       started = false;
       if (Recorder.by && Recorder.by !== 'today') Recorder.cancel();
-      clearInterval(timer);
+      clearInterval(timer); clearInterval(refreshTimer);
       questions = []; answers = []; pending = null; listKey = '';
+      comments = []; me = null; owner = null; showResolved.clear();
+      for (const k of Object.keys(commentKeys)) delete commentKeys[k];
+      $('tab-dialogue-badge').hidden = true;
+      $('dlg-inbox').hidden = true;
       localStorage.removeItem(CACHE_KEY);
       $('dlg-list').textContent = '';
     },

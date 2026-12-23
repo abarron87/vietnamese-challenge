@@ -228,6 +228,35 @@ window.Sync = (function () {
       return data;
     },
 
+    // ---------- comments on recordings (Dialogue answers) ----------
+    async listRecordingComments() {
+      const uid = await this.ownerId();
+      const { data, error } = await client.from('recording_comments')
+        .select('id,recording_id,author_id,parent_id,at_ms,body,resolved,created_at')
+        .eq('owner_id', uid).order('created_at');
+      if (error) throw error;
+      return data;
+    },
+
+    async addRecordingComment(c) {
+      const owner = await this.ownerId();
+      const { data, error } = await client.from('recording_comments')
+        .insert({ owner_id: owner, recording_id: c.recording_id, parent_id: c.parent_id || null, at_ms: c.at_ms ?? null, body: c.body })
+        .select('id,recording_id,author_id,parent_id,at_ms,body,resolved,created_at').single();
+      if (error) throw error;
+      return data;
+    },
+
+    async updateRecordingComment(id, fields) {
+      const { error } = await client.from('recording_comments').update(fields).eq('id', id);
+      if (error) throw error;
+    },
+
+    async deleteRecordingComment(id) {
+      const { error } = await client.from('recording_comments').delete().eq('id', id);
+      if (error) throw error;
+    },
+
     // ---------- script + comments (online; js/script.js caches them) ----------
     // Whose script is shown: your own, or (teacher) your student's.
     async ownerId() { return viewing || await userId(); },

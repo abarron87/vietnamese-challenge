@@ -722,3 +722,109 @@ body.sheet-open { overflow: hidden; }
               linear-gradient(currentColor, currentColor) 2px 6.5px / 5px 1.5px no-repeat;
 }
 @media (max-width: 22.4em) { .tabs__tab--minor { padding: 0 12px; } .tabs__tab--minor::before { display: none; } }
+
+/* ---------- Comments on Dialogue answers ----------
+   Each answer (.dlg__answers .rec__item) ends with .rc[data-rid], filled by js/dialogue.js:
+   threads (.rc__threads > li.thread.rc__thread, reusing the Script tab's .thread/.comment
+   classes), an optional time chip .rc__at, a bar (.rc__add "Comment", .rc__toggle "N resolved"),
+   and the new-comment form .rc__new (pin checkbox .rc__pin, textarea, Comment/Cancel).
+   Also: #dlg-viewer-note, #dlg-inbox (.dlg-inbox__day buttons, .is-current), #tab-dialogue-badge.
+   Threads are white cards on the tinted answer panel. Unlike Script (where tapping a thread
+   makes it active), here Resolve and Delete are always visible, so they're findable one-handed;
+   only the Reply button waits until something is typed or the box has focus. */
+.rc { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; }
+.rc:empty { display: none; }
+.rc__threads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+.rc__thread { cursor: default; gap: 8px; padding: 10px 12px 10px 14px; box-shadow: var(--shadow); }
+.rc__thread:hover { border-color: var(--c-border); }
+.rc__thread:focus-within { border-color: var(--c-gold-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-gold) 28%, transparent), var(--shadow); }
+.rc__thread.is-resolved { box-shadow: none; background: color-mix(in srgb, var(--c-surface) 60%, transparent); }
+.rc__thread .comment__del { opacity: 1; min-height: 32px; padding: 0 0 0 10px; margin-right: -2px; }
+.rc__thread .comment__body { font-size: 15px; line-height: 1.4; }
+
+/* Time chip: a gold "▶ 0:07" pill; tap plays the answer from that moment. */
+.rc__at {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; margin: 0 0 -2px; padding: 0 12px 0 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-gold-line) 60%, transparent);
+  background: color-mix(in srgb, var(--c-gold) 16%, var(--c-surface));
+  color: var(--c-gold-ink); font: 700 13px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background .15s, transform .1s var(--ease);
+}
+.rc__at::before { /* play triangle */
+  content: ""; width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+}
+.rc__at:hover { background: color-mix(in srgb, var(--c-gold) 28%, var(--c-surface)); }
+.rc__at:active { transform: scale(.95); }
+/* Room for the "✓ Resolved" tag when there's no time chip in its way */
+.rc__thread.is-resolved > .comment:first-child .comment__meta { padding-right: 76px; }
+
+/* Reply box: one line ("Reply…" + Resolve) until you tap in it; then the box takes the
+   full width and Reply appears beside Resolve. */
+.rc__thread .thread__reply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rc__thread .thread__reply textarea { flex: 1 1 8em; width: auto; min-width: 0; min-height: 40px; }
+.rc__thread .thread__reply .settings__row { display: flex; flex: none; align-items: center; gap: 8px; }
+.rc__thread .thread__reply .settings__row:not(:has([data-action="resolve"])) { display: none; }
+.rc__thread .thread__reply [type="submit"] { display: none; }
+.rc__thread .thread__reply:is(:focus-within, :has(textarea:not(:placeholder-shown))) textarea { flex-basis: 100%; min-height: 64px; }
+.rc__thread .thread__reply:is(:focus-within, :has(textarea:not(:placeholder-shown))) .settings__row { display: flex; flex: 1 1 100%; }
+.rc__thread .thread__reply:is(:focus-within, :has(textarea:not(:placeholder-shown))) [type="submit"] { display: inline-flex; }
+.rc textarea:focus { border-color: var(--c-red); }
+.rc__thread .thread__reply .btn { min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+.rc__thread .thread__reply [data-action="resolve"] { margin-left: auto; }
+
+/* Bar under the threads: "Comment" pill with a speech-bubble, then "N resolved" link. */
+.rc__bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rc__bar:has(.rc__add[hidden]):not(:has(.rc__toggle)) { display: none; }
+.rc__add {
+  min-height: 40px; padding: 0 16px 0 12px; gap: 8px;
+  font-size: 14px; font-weight: 600; color: var(--c-text);
+}
+.rc__add::before { content: "+"; font-size: 20px; font-weight: 500; line-height: 1; color: var(--c-gold-ink); margin-top: -2px; }
+.rc__toggle { min-height: 40px; padding: 0 4px; }
+
+/* New comment: a card with a gold edge, like the Script tab's */
+.rc__new {
+  display: grid; gap: 8px; padding: 10px 12px 12px;
+  background: var(--c-surface); border: 2px solid var(--c-gold-line); border-radius: 14px;
+  animation: text-in .2s var(--ease);
+}
+.rc__new textarea {
+  min-height: 72px; padding: 9px 12px; border-radius: 12px; font-size: 16px;
+  background: var(--c-surface-2); border-color: transparent; resize: vertical;
+}
+.rc__new textarea:focus { background: var(--c-surface); }
+.rc__pin {
+  justify-self: start; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 12px 0 8px; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--c-gold) 14%, var(--c-surface));
+  font-size: 14px; font-weight: 600; color: var(--c-gold-ink); font-variant-numeric: tabular-nums;
+}
+.rc__pin input { width: 18px; height: 18px; margin: 0; accent-color: var(--c-red); }
+.rc__new .settings__row { display: flex; gap: 8px; }
+.rc__new .btn { min-height: 40px; padding: 0 18px; font-size: 14px; font-weight: 600; }
+.rc__new .btn--primary { box-shadow: none; }
+
+/* "Open comments": a soft gold strip of day chips under the day title */
+.dlg-inbox {
+  display: grid; gap: 8px; padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--c-gold) 10%, var(--c-surface));
+  border: 1px solid color-mix(in srgb, var(--c-gold-line) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+.dlg-inbox__label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-gold-ink);
+}
+.dlg-inbox__label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-gold); }
+.dlg-inbox__days { display: flex; flex-wrap: wrap; gap: 6px; }
+.dlg-inbox__day {
+  min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text);
+  font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums;
+  transition: background .15s, transform .1s var(--ease);
+}
+.dlg-inbox__day:active { transform: scale(.96); }
+.dlg-inbox__day.is-current { background: var(--c-gold); border-color: var(--c-gold); color: var(--c-on-gold); }

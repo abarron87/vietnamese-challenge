@@ -37,7 +37,7 @@
     </form>
     <!-- Choose a password (opened from the link made by scripts/teacher.mjs) -->
     <form class="card signin__form" id="setpw-form" hidden>
-      <h2 class="signin__step">Chào cô!</h2>
+      <h2 class="signin__step">Chào em!</h2>
       <p class="hint" id="setpw-intro">Choose a password for this app.</p>
       <input type="email" id="setpw-email" autocomplete="username" readonly hidden>
       <div class="field">
@@ -66,7 +66,7 @@
     <!-- Tabs: Today (daily tracker), Dialogue (answer questions out loud, js/dialogue.js) and Script (the text + comments). Switching: js/script.js -->
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
       <button class="tabs__tab" role="tab" id="tab-today" data-view="today" aria-controls="view-today" aria-selected="true">Today</button>
-      <button class="tabs__tab" role="tab" id="tab-dialogue" data-view="dialogue" aria-controls="view-dialogue" aria-selected="false">Dialogue</button>
+      <button class="tabs__tab" role="tab" id="tab-dialogue" data-view="dialogue" aria-controls="view-dialogue" aria-selected="false">Dialogue <span class="tabs__badge" id="tab-dialogue-badge" hidden></span></button>
       <button class="tabs__tab tabs__tab--minor" role="tab" id="tab-script" data-view="script" aria-controls="view-script" aria-selected="false">Script <span class="tabs__badge" id="tab-script-badge" hidden></span></button>
     </nav>
 
@@ -86,7 +86,7 @@
 
     <!-- The selected day (today by default) -->
     <section class="day" aria-labelledby="day-title">
-      <p class="viewer-note" id="viewer-note" hidden><strong>Chào cô!</strong> This is Alex's practice. The corrections box is yours to write in.</p>
+      <p class="viewer-note" id="viewer-note" hidden><strong>Chào em!</strong> This is Alex's practice. The corrections box is yours to write in.</p>
       <div class="day__nav">
         <button class="icon-btn" id="prev-day" aria-label="Previous day">‹</button>
         <h1 class="day__title" id="day-title">Today</h1>
@@ -174,7 +174,12 @@
         <h1 class="day__title" id="dlg-day-title">Today</h1>
         <button class="icon-btn" id="dlg-next-day" aria-label="Next day">›</button>
       </div>
+      <p class="viewer-note" id="dlg-viewer-note" hidden><strong>Chào em!</strong> These are Alex's answers. Tap Comment under a recording to leave a note; pause the audio first to pin it to that moment.</p>
       <p class="hint dialogue__intro" id="dlg-intro">Listen to each question, then record your answer.</p>
+      <div class="dlg-inbox" id="dlg-inbox" hidden>
+        <span class="dlg-inbox__label">Open comments</span>
+        <span class="dlg-inbox__days" id="dlg-inbox-days"></span>
+      </div>
       <p class="rec__status" id="dlg-status" role="status"></p>
       <ol class="dialogue__list" id="dlg-list"></ol>
       <p class="hint" id="dlg-empty" hidden>No questions yet.</p>
